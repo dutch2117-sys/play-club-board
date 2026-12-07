@@ -105,9 +105,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:1.4vh;padding:.8
 .zone{display:flex;flex-direction:column;min-height:0;border-radius:22px;background:var(--tint-l);
   border:4px solid var(--c);overflow:hidden;transition:transform .15s,box-shadow .15s}
 .zone-head{background:var(--c);color:var(--on);padding:1.1vh .7vw;display:flex;align-items:center;gap:.35em;
-  font-weight:800;font-size:clamp(.95rem,1.6vw,1.8rem);line-height:1.05}
+  font-weight:800;font-size:clamp(.9rem,1.32vw,1.7rem);line-height:1.05}
 .zone-head .icon{font-size:1.3em;line-height:1}
-.zone-head .label{flex:1;min-width:0;overflow-wrap:anywhere}
+.zone-head .label{flex:1;min-width:0;overflow-wrap:break-word;hyphens:auto}
 .zone-head .count{background:#FFFFFF;color:#1B2740;border-radius:999px;min-width:1.8em;text-align:center;
   padding:.1em .45em;font-size:.85em}
 .list{flex:1;min-height:0;overflow:hidden;padding:1vh .5vw 1.4vh;display:flex;flex-wrap:wrap;align-content:flex-start;gap:.35em;font-size:20px}
@@ -116,6 +116,26 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:1.4vh;padding:.8
 .zone.over{transform:scale(1.03);box-shadow:0 0 0 6px var(--c)}
 .zone.landed{animation:bump .35s ease-out}
 @keyframes bump{40%{transform:scale(1.05)}}
+.zone{position:relative}
+.zone.dim>*{filter:grayscale(.85);opacity:.4}
+.zone.dim::after{content:"🔁 Pick a new club today";position:absolute;left:8%;right:8%;top:22%;z-index:1;
+  background:var(--surface);color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:.5em .4em;text-align:center;
+  font-weight:800;font-size:clamp(.8rem,1.15vw,1.2rem);line-height:1.2}
+.zone.nope-over{box-shadow:0 0 0 6px var(--muted)}
+.zone.shake{animation:shake .4s ease-in-out}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+.nope{position:fixed;left:0;top:0;z-index:91;width:clamp(260px,22vw,400px);background:var(--surface);color:var(--ink);
+  border:4px solid var(--ink);border-radius:22px;padding:1em 1.1em;box-shadow:0 6px 0 var(--ink),0 18px 34px rgba(15,25,45,.3);
+  font-size:clamp(16px,1.3vw,22px);animation:pop .18s ease-out;cursor:pointer}
+.nope-title{font-weight:800;font-size:1.35em;line-height:1.15;overflow-wrap:anywhere}
+.nope-body{font-weight:600;color:var(--muted);margin-top:.35em;line-height:1.35}
+.limit-btn{font:inherit;font-weight:700;font-size:.85rem;white-space:nowrap;padding:.5em .7em;border-radius:10px;
+  border:2px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
+.limit-btn:disabled{opacity:.4;cursor:default}
+.limit-btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.rule-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:600}
+.rule-line select{font:inherit;font-weight:700;font-size:1rem;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:.35em .5em}
+.limits-today{background:var(--bg);border-radius:12px;padding:12px 14px;line-height:1.5;user-select:text;-webkit-user-select:text}
 
 /* Lunch question bubble */
 .ask{position:fixed;left:0;top:0;z-index:90;width:clamp(280px,24vw,420px);background:var(--surface);color:var(--ink);
@@ -149,7 +169,7 @@ dialog::backdrop{background:rgba(10,15,25,.4)}
 .lunch-list div{line-height:1.45}
 .lunch-list b{display:inline-block;min-width:8.5em}
 .edit-list{display:flex;flex-direction:column;gap:8px}
-.edit-row{display:grid;grid-template-columns:3.2em 3.4em minmax(0,1fr) auto;gap:8px;align-items:center}
+.edit-row{display:grid;grid-template-columns:3.2em 3.4em minmax(0,1fr) auto auto;gap:8px;align-items:center}
 .edit-row.lunch-row{grid-template-columns:3.2em 3.4em minmax(0,1fr)}
 .edit-row .acts{display:flex;gap:4px}
 input[type=color]{width:100%;height:2.7em;border:2px solid var(--line);border-radius:10px;padding:2px;background:var(--surface);cursor:pointer}
@@ -180,7 +200,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
 }
 @media (prefers-reduced-motion: reduce){
   .zone,.pool{transition:none}
-  .zone.landed,.ask{animation:none}
+  .zone.landed,.zone.shake,.ask,.nope{animation:none}
 }
 </style>
 </head>
@@ -240,7 +260,19 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     <section>
       <h4>Play clubs</h4>
       <p>Tap a color square to pick a new color. Changes show on the board right away.</p>
+      <label class="rule-line"><input type="checkbox" id="rotateOn" style="width:1.3em;height:1.3em">
+        Students can pick the same club
+        <select id="rotateDays" aria-label="Number of days in a row allowed">
+          <option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option>
+          <option value="4">4 days</option><option value="5">5 days</option>
+        </select>
+        in a row, then must switch</label>
+      <p id="rotateHelp">Clubs set to “Limit” follow this rule. Days a student is absent don’t count, so the rule picks up where they left off.</p>
       <div class="edit-list" id="clubEditor"></div>
+      <div id="limitsWrap" hidden>
+        <h4 style="margin-bottom:8px">Must switch today</h4>
+        <div class="limits-today" id="limitsToday"></div>
+      </div>
       <div class="row">
         <button class="btn" id="addClub">Add a play club</button>
         <span class="spacer"></span>
@@ -272,7 +304,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
 
     <section>
       <h4>Each day</h4>
-      <label class="check"><input type="checkbox" id="fresh"> Start fresh each morning (play clubs and lunch choices clear automatically)</label>
+      <label class="check"><input type="checkbox" id="fresh"> Start fresh each morning (play clubs and lunch choices clear automatically; past picks are kept for the switching rule)</label>
       <div class="row"><button class="btn" id="resetAll">Clear today’s choices now</button></div>
     </section>
   </div>
@@ -281,12 +313,12 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
 <script>
 (function(){
   var DEFAULT_CLUBS = [
-    {id:'kpod',  name:'K Pod',        icon:'🧸', color:'#F2B705'},
-    {id:'first', name:'1st Grade',    icon:'🖍️', color:'#E24C86'},
-    {id:'third', name:'3rd Grade',    icon:'🧩', color:'#7556D6'},
-    {id:'lunch', name:'Lunchroom',    icon:'🍎', color:'#14937F'},
-    {id:'mile',  name:'Mileage Club', icon:'👟', color:'#2A74D8'},
-    {id:'lib',   name:'Library',      icon:'📚', color:'#F28C28'}
+    {id:'kpod',  name:'K Pod',        icon:'🧸', color:'#F2B705', limit:true},
+    {id:'first', name:'1st Grade',    icon:'🖍️', color:'#E24C86', limit:true},
+    {id:'third', name:'3rd Grade',    icon:'🧩', color:'#7556D6', limit:true},
+    {id:'lunch', name:'Lunchroom',    icon:'🍎', color:'#14937F', limit:true},
+    {id:'mile',  name:'Mileage Club', icon:'👟', color:'#2A74D8', limit:false},
+    {id:'lib',   name:'Library',      icon:'📚', color:'#F28C28', limit:false}
   ];
   var DEFAULT_LUNCH = {
     hot:  {label:'Hot lunch',  icon:'🍽️', color:'#E0484D'},
@@ -308,7 +340,8 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   // ---- Load saved state ----
   var state = {
     roster:SAMPLE.slice(), places:{}, lunch:{}, day:todayKey(), fresh:true, isSample:true,
-    clubs:clone(DEFAULT_CLUBS), lunchOpts:clone(DEFAULT_LUNCH), askLunch:true, title:'Play Club', absent:{}
+    clubs:clone(DEFAULT_CLUBS), lunchOpts:clone(DEFAULT_LUNCH), askLunch:true, title:'Play Club', absent:{},
+    history:{}, rotate:{on:true, days:2}
   };
   try {
     var raw = localStorage.getItem(KEY);
@@ -329,11 +362,40 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
         if (typeof s.askLunch === 'boolean') state.askLunch = s.askLunch;
         if (typeof s.title === 'string') state.title = s.title;
         if (s.absent && typeof s.absent === 'object') state.absent = s.absent;
+        if (s.history && typeof s.history === 'object') state.history = s.history;
+        if (s.rotate && typeof s.rotate === 'object') {
+          state.rotate.on = s.rotate.on !== false;
+          var nd = parseInt(s.rotate.days, 10);
+          if (nd >= 1 && nd <= 5) state.rotate.days = nd;
+        }
       }
     }
   } catch (e) {}
 
-  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  // Each club remembers whether it follows the switching rule (older saves default by club)
+  state.clubs.forEach(function(c){
+    if (typeof c.limit !== 'boolean') c.limit = ['kpod','first','third','lunch'].indexOf(c.id) !== -1;
+  });
+
+  // ---- History of each day's picks (used by the switching rule) ----
+  function recordHistory(){
+    var day = state.day, absentThatDay = state.absent[day] || [], rec = {};
+    Object.keys(state.places).forEach(function(n){
+      if (absentThatDay.indexOf(n) === -1) rec[n] = state.places[n];
+    });
+    if (Object.keys(rec).length) state.history[day] = rec;
+    else delete state.history[day];
+  }
+  function pruneHistory(){
+    var cut = new Date(); cut.setDate(cut.getDate() - 45);
+    var cutKey = cut.getFullYear() + '-' + String(cut.getMonth()+1).padStart(2,'0') + '-' + String(cut.getDate()).padStart(2,'0');
+    Object.keys(state.history).forEach(function(k){ if (k < cutKey) delete state.history[k]; });
+  }
+
+  function save(){
+    recordHistory();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
 
   // ---- Absences (stored by date so they can be set ahead of time) ----
   function pruneAbsent(){
@@ -382,6 +444,21 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   function clubById(id){
     for (var i = 0; i < state.clubs.length; i++) if (state.clubs[i].id === id) return state.clubs[i];
     return null;
+  }
+
+  // The club a student can't pick today because they've picked it the last N days they signed in (or null)
+  function blockedClub(name){
+    if (!state.rotate.on) return null;
+    var need = state.rotate.days, today = todayKey(), picks = [];
+    var days = Object.keys(state.history).filter(function(k){ return k < today; }).sort().reverse();
+    for (var i = 0; i < days.length && picks.length < need; i++) {
+      var c = state.history[days[i]][name];
+      if (c) picks.push(c);
+    }
+    if (picks.length < need) return null;
+    for (var j = 1; j < picks.length; j++) if (picks[j] !== picks[0]) return null;
+    var club = clubById(picks[0]);
+    return (club && club.limit) ? club.id : null;
   }
 
   function buildZones(){
@@ -581,10 +658,44 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     d.ghost.style.transform = 'translate(' + (x - d.dx) + 'px,' + (y - d.dy) + 'px) rotate(-3deg) scale(1.06)';
     var t = targetAt(x, y);
     if (t !== d.over) {
-      if (d.over) d.over.classList.remove('over');
+      if (d.over) d.over.classList.remove('over', 'nope-over');
       d.over = t;
-      if (t) t.classList.add('over');
+      if (t) t.classList.add(t.dataset.drop === d.blocked ? 'nope-over' : 'over');
     }
+  }
+
+  // Grey out the club a student can't pick while they drag (only when one student is dragging,
+  // so another child's limit doesn't confuse someone else)
+  function refreshDim(){
+    Object.keys(zoneEls).forEach(function(id){ zoneEls[id].root.classList.remove('dim'); });
+    if (drags.size !== 1) return;
+    drags.forEach(function(d){ if (d.blocked && zoneEls[d.blocked]) zoneEls[d.blocked].root.classList.add('dim'); });
+  }
+
+  // Friendly message when a student tries a club they need a break from
+  var nopes = {};
+  function closeNope(name){ if (nopes[name]) { clearTimeout(nopes[name].t); nopes[name].el.remove(); delete nopes[name]; } }
+  function showNope(name, clubId, x, y){
+    closeNope(name);
+    var club = clubById(clubId);
+    var box = document.createElement('div');
+    box.className = 'nope';
+    box.setAttribute('role', 'status');
+    var t = document.createElement('div'); t.className = 'nope-title';
+    t.textContent = (club && club.icon ? club.icon + ' ' : '') + 'Not today, ' + name + '!';
+    var b = document.createElement('div'); b.className = 'nope-body';
+    var n = state.rotate.days;
+    b.textContent = 'You picked ' + (club ? club.name : 'this club') + ' the last ' + (n === 1 ? 'day' : n + ' days') +
+      '. Try a different club today. You can come back to it tomorrow!';
+    box.appendChild(t); box.appendChild(b);
+    box.addEventListener('pointerdown', function(e){ e.stopPropagation(); closeNope(name); });
+    document.body.appendChild(box);
+    var r = box.getBoundingClientRect();
+    box.style.left = Math.min(Math.max(8, x - r.width / 2), window.innerWidth - r.width - 8) + 'px';
+    var top = y - r.height - 24;
+    if (top < 8) top = Math.min(y + 24, window.innerHeight - r.height - 8);
+    box.style.top = Math.max(8, top) + 'px';
+    nopes[name] = {el:box, t:setTimeout(function(){ closeNope(name); }, 6000)};
   }
 
   function onDown(e){
@@ -613,9 +724,11 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     ghost.style.borderWidth = p.style.borderWidth;
     ghost.style.borderRadius = p.style.borderRadius;
     document.body.appendChild(ghost);
-    var d = {name:p.name, ghost:ghost, dx:p.x - p.r.left, dy:p.y - p.r.top, over:null};
+    var d = {name:p.name, ghost:ghost, dx:p.x - p.r.left, dy:p.y - p.r.top, over:null, blocked:blockedClub(p.name)};
+    closeNope(p.name);
     drags.set(id, d);
     p.el.classList.add('lifting');
+    refreshDim();
     moveGhost(d, x, y);
   }
 
@@ -642,9 +755,19 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     if (!d) return;
     drags.delete(e.pointerId);
     d.ghost.remove();
-    if (d.over) d.over.classList.remove('over');
+    if (d.over) d.over.classList.remove('over', 'nope-over');
+    refreshDim();
     var t = cancelled ? null : targetAt(e.clientX, e.clientY);
     var askLunch = false;
+    if (t && d.blocked && t.dataset.drop === d.blocked) {
+      var zb = zoneEls[d.blocked].root;
+      zb.classList.remove('shake');
+      void zb.offsetWidth;
+      zb.classList.add('shake');
+      render();
+      showNope(d.name, d.blocked, e.clientX, e.clientY);
+      return;
+    }
     if (t) {
       var zone = t.dataset.drop;
       if (zone === 'pool') {
@@ -666,8 +789,9 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   window.addEventListener('pointercancel', function(e){ finish(e, true); });
   window.addEventListener('blur', function(){
     pending.clear();
-    drags.forEach(function(d){ d.ghost.remove(); if (d.over) d.over.classList.remove('over'); });
+    drags.forEach(function(d){ d.ghost.remove(); if (d.over) d.over.classList.remove('over', 'nope-over'); });
     drags.clear();
+    refreshDim();
     render();
   });
 
@@ -680,9 +804,14 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   function checkDay(){
     var t = todayKey();
     if (state.day !== t) {
+      recordHistory();          // lock in the last day's picks before moving on
       state.day = t;
       pruneAbsent();
+      pruneHistory();
       if (state.fresh) clearDay();
+      else Object.keys(state.places).forEach(function(n){
+        if (blockedClub(n) === state.places[n]) delete state.places[n];   // carried-over pick that now needs a switch
+      });
       save();
       if (!drags.size) render();
     }
@@ -732,6 +861,13 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
       var nm = makeInput('text', c.name, '', 'Name of play club');
       nm.maxLength = 30;
       nm.addEventListener('input', function(){ c.name = nm.value; applyBoard(); });
+      var lim = document.createElement('button');
+      lim.className = 'limit-btn';
+      lim.setAttribute('aria-pressed', c.limit ? 'true' : 'false');
+      lim.textContent = c.limit ? '🔁 Limit' : 'No limit';
+      lim.title = c.limit ? 'Students must switch after the set number of days in a row' : 'Students can pick this club every day';
+      lim.disabled = !state.rotate.on;
+      lim.addEventListener('click', function(){ c.limit = !c.limit; buildClubEditor(); save(); renderLimits(); });
       var acts = document.createElement('div');
       acts.className = 'acts';
       acts.appendChild(makeMini('↑', 'Move left on the board', function(){
@@ -747,7 +883,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
         state.clubs.splice(i, 1);
         buildClubEditor(); applyBoard();
       }, state.clubs.length <= 1));
-      row.appendChild(col); row.appendChild(ic); row.appendChild(nm); row.appendChild(acts);
+      row.appendChild(col); row.appendChild(ic); row.appendChild(nm); row.appendChild(lim); row.appendChild(acts);
       clubEditor.appendChild(row);
     });
     addClubBtn.disabled = state.clubs.length >= MAX_CLUBS;
@@ -791,6 +927,41 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     });
   }
 
+  var rotateOn = document.getElementById('rotateOn');
+  var rotateDays = document.getElementById('rotateDays');
+  var limitsWrap = document.getElementById('limitsWrap');
+  var limitsToday = document.getElementById('limitsToday');
+
+  function renderLimits(){
+    var byClub = {};
+    state.roster.forEach(function(n){
+      if (isAbsentToday(n)) return;
+      var b = blockedClub(n);
+      if (b) (byClub[b] = byClub[b] || []).push(n);
+    });
+    limitsToday.innerHTML = '';
+    state.clubs.forEach(function(c){
+      if (!byClub[c.id]) return;
+      var row = document.createElement('div');
+      var b = document.createElement('b');
+      b.textContent = (c.icon ? c.icon + ' ' : '') + c.name + ': ';
+      row.appendChild(b);
+      row.appendChild(document.createTextNode(byClub[c.id].sort(function(a,b){ return a.localeCompare(b); }).join(', ')));
+      limitsToday.appendChild(row);
+    });
+    limitsWrap.hidden = !limitsToday.children.length;
+  }
+
+  rotateOn.addEventListener('change', function(){
+    state.rotate.on = rotateOn.checked;
+    rotateDays.disabled = !state.rotate.on;
+    save(); buildClubEditor(); renderLimits();
+  });
+  rotateDays.addEventListener('change', function(){
+    state.rotate.days = parseInt(rotateDays.value, 10) || 2;
+    save(); renderLimits();
+  });
+
   function openSettings(){
     ta.value = state.roster.join('\n');
     freshBox.checked = state.fresh;
@@ -799,7 +970,11 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     absDate.value = todayKey();
     buildAbsences();
     renderLunchList();
+    rotateOn.checked = state.rotate.on;
+    rotateDays.value = String(state.rotate.days);
+    rotateDays.disabled = !state.rotate.on;
     buildClubEditor();
+    renderLimits();
     buildLunchEditor();
     dlg.showModal();
     dlg.scrollTop = 0;
@@ -811,7 +986,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   addClubBtn.addEventListener('click', function(){
     if (state.clubs.length >= MAX_CLUBS) return;
     var palette = ['#2BAE66','#D94F70','#5B6CE0','#E8A33D','#3FA7B5','#9B59B6'];
-    state.clubs.push({id:'c' + Date.now().toString(36), name:'New club', icon:'⭐', color:palette[state.clubs.length % palette.length]});
+    state.clubs.push({id:'c' + Date.now().toString(36), name:'New club', icon:'⭐', color:palette[state.clubs.length % palette.length], limit:false});
     buildClubEditor(); applyBoard();
     var inputs = clubEditor.querySelectorAll('input[type=text]:not(.icon-in)');
     if (inputs.length) { inputs[inputs.length - 1].focus(); inputs[inputs.length - 1].select(); }
@@ -820,7 +995,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   document.getElementById('resetClubs').addEventListener('click', function(){
     if (!window.confirm('Put the play clubs back to the original six? Students in clubs that are removed will move back to the top.')) return;
     state.clubs = clone(DEFAULT_CLUBS);
-    buildClubEditor(); applyBoard();
+    buildClubEditor(); applyBoard(); renderLimits();
   });
 
   askBox.addEventListener('change', function(){
