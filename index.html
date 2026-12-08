@@ -191,6 +191,62 @@ textarea{height:28vh;line-height:1.5;resize:vertical}
 .spacer{flex:1}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
+/* ================= Christmas theme ================= */
+body.theme-xmas{
+  color-scheme: light;
+  --bg:#F3EBDD; --surface:#FFF9EF; --ink:#2B1D16; --muted:#6E5D50; --line:#E2D3BC; --focus:#C8102E;
+  --pine:#123524; --pine-2:#1C4A33; --berry:#B3162B; --gold:#E9B949; --snow:#FFFFFF; --frost:#D6E8DC;
+  background:radial-gradient(120% 90% at 50% 0%, var(--pine-2) 0%, var(--pine) 60%, #0C2619 100%) fixed;
+}
+body.theme-xmas .top,body.theme-xmas main{position:relative;z-index:1}
+body.theme-xmas .top{padding-top:calc(1.4vh + 34px)}
+body.theme-xmas h1{color:var(--snow);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+body.theme-xmas .date{color:var(--frost)}
+body.theme-xmas .top .gear{color:var(--snow);border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.06)}
+body.theme-xmas .unlock circle{stroke:var(--snow)}
+body.theme-xmas .pill{border-width:3px}
+body.theme-xmas #progress{border-color:var(--gold)}
+
+/* Candy-cane frame around the name area */
+body.theme-xmas .pool{border:9px solid transparent;
+  background:linear-gradient(var(--surface),var(--surface)) padding-box,
+             repeating-linear-gradient(-45deg,var(--berry) 0 14px,#FFFFFF 14px 28px) border-box}
+body.theme-xmas .pool.over{box-shadow:0 0 0 5px var(--gold)}
+
+/* Name tags as gift tags */
+body.theme-xmas .tag{border-color:var(--berry);box-shadow:0 4px 0 var(--berry);background:#FFFDF8}
+body.theme-xmas .tag::before{border-color:var(--berry);background:var(--frost)}
+body.theme-xmas .ghost{box-shadow:0 4px 0 var(--berry),0 16px 28px rgba(0,0,0,.4)}
+
+/* Club colors stay; each club gets a snow cap */
+body.theme-xmas .zones .zone{background:var(--tint-l);border-width:4px}
+body.theme-xmas .zone-head{position:relative;padding-top:calc(1.1vh + 8px)}
+body.theme-xmas .zone-head::before{content:"";position:absolute;left:0;right:0;top:0;height:15px;pointer-events:none;
+  background:radial-gradient(circle at 50% 0,#FFFFFF 0 8px,transparent 8.6px) 4px 0/22px 15px repeat-x,
+             linear-gradient(#FFFFFF,#FFFFFF) 0 0/100% 6px no-repeat;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.12))}
+body.theme-xmas .zone .tag{border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+body.theme-xmas .zone .tag::before{border-color:var(--ink)}
+body.theme-xmas .zone.over{box-shadow:0 0 0 6px var(--gold)}
+body.theme-xmas .ask,body.theme-xmas .nope{border-color:var(--berry);box-shadow:0 6px 0 var(--berry),0 18px 34px rgba(0,0,0,.35)}
+body.theme-xmas dialog::backdrop{background:rgba(6,20,12,.55)}
+
+/* String of lights */
+.lights{display:none}
+body.theme-xmas .lights{display:block;position:fixed;left:0;right:0;top:0;height:50px;z-index:2;pointer-events:none}
+.lights svg{width:100%;height:100%;display:block;overflow:visible}
+.lights .wire{fill:none;stroke:#0A1F14;stroke-width:2}
+.lights .bulb{animation:twinkle 2.6s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.45}}
+
+/* Falling snow, behind the board */
+#snow{display:none}
+body.theme-xmas #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+@media (prefers-reduced-motion: reduce){
+  .lights .bulb{animation:none}
+}
+
 @media (max-width:760px){
   body{overflow:auto}
   main{flex:none}
@@ -205,6 +261,8 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
 </style>
 </head>
 <body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="lights" id="lights" aria-hidden="true"></div>
 <header class="top">
   <div>
     <h1 id="boardTitle">Play Club</h1>
@@ -292,6 +350,17 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     </section>
 
     <section>
+      <h4><label for="themeSel">Look</label></h4>
+      <label class="rule-line">
+        <select id="themeSel">
+          <option value="auto">Automatic: Christmas in December, classic the rest of the year</option>
+          <option value="christmas">Christmas</option>
+          <option value="classic">Classic</option>
+        </select>
+      </label>
+    </section>
+
+    <section>
       <h4><label for="roster">Class list</label></h4>
       <p>Type or paste one name per line. Names and settings are saved only in this computer’s browser.</p>
       <textarea id="roster" spellcheck="false"></textarea>
@@ -341,7 +410,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   var state = {
     roster:SAMPLE.slice(), places:{}, lunch:{}, day:todayKey(), fresh:true, isSample:true,
     clubs:clone(DEFAULT_CLUBS), lunchOpts:clone(DEFAULT_LUNCH), askLunch:true, title:'Play Club', absent:{},
-    history:{}, rotate:{on:true, days:2}
+    history:{}, rotate:{on:true, days:2}, theme:'auto'
   };
   try {
     var raw = localStorage.getItem(KEY);
@@ -361,6 +430,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
         if (s.lunchOpts && s.lunchOpts.hot && s.lunchOpts.cold) state.lunchOpts = s.lunchOpts;
         if (typeof s.askLunch === 'boolean') state.askLunch = s.askLunch;
         if (typeof s.title === 'string') state.title = s.title;
+        if (['auto','christmas','classic'].indexOf(s.theme) !== -1) state.theme = s.theme;
         if (s.absent && typeof s.absent === 'object') state.absent = s.absent;
         if (s.history && typeof s.history === 'object') state.history = s.history;
         if (s.rotate && typeof s.rotate === 'object') {
@@ -544,7 +614,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     if (!waiting.length) {
       var d = document.createElement('div');
       d.className = 'done';
-      d.textContent = present.length ? 'Everyone’s picked a play club! 🎉'
+      d.textContent = present.length ? ('Everyone’s picked a play club! ' + (isXmas() ? '🎄' : '🎉'))
         : (state.roster.length ? 'Everyone is absent today' : 'Add your class list in ⚙️ settings');
       poolEl.appendChild(d);
     }
@@ -813,6 +883,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
         if (blockedClub(n) === state.places[n]) delete state.places[n];   // carried-over pick that now needs a switch
       });
       save();
+      applyTheme();
       if (!drags.size) render();
     }
   }
@@ -967,6 +1038,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     freshBox.checked = state.fresh;
     askBox.checked = state.askLunch;
     titleInput.value = state.title;
+    themeSel.value = state.theme;
     absDate.value = todayKey();
     buildAbsences();
     renderLunchList();
@@ -1178,9 +1250,109 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
 
+  // ---- Looks / seasonal theme ----
+  var themeSel = document.getElementById('themeSel');
+  var lightsEl = document.getElementById('lights');
+  var snowCanvas = document.getElementById('snow');
+  var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
+  var flakes = [], snowRaf = null, snowOn = false;
+
+  function isXmas(){
+    if (state.theme === 'christmas') return true;
+    if (state.theme === 'classic') return false;
+    return new Date().getMonth() === 11;   // automatic: December
+  }
+
+  function buildLights(){
+    var w = window.innerWidth, gap = 58, n = Math.max(8, Math.round(w / gap));
+    var cols = ['#E8323F','#F2C14E','#3FBF6E','#3A8DDE','#F2F2F2'];
+    var svg = '<svg viewBox="0 0 ' + w + ' 50" preserveAspectRatio="none">';
+    var path = 'M0 6';
+    for (var i = 0; i < n; i++) {
+      var x0 = i * (w / n), x1 = (i + 1) * (w / n);
+      path += ' Q' + ((x0 + x1) / 2).toFixed(1) + ' 20 ' + x1.toFixed(1) + ' 6';
+    }
+    svg += '<path class="wire" d="' + path + '"/>';
+    for (var j = 0; j < n; j++) {
+      var cx = (j + 0.5) * (w / n), cy = 13;           // lowest point of each swag
+      var c = cols[j % cols.length];
+      svg += '<g transform="translate(' + cx.toFixed(1) + ' ' + cy + ')">' +
+             '<rect x="-4" y="-1" width="8" height="6" rx="1.5" fill="#2C3B33"/>' +
+             '<ellipse class="bulb" cx="0" cy="16" rx="8" ry="12" fill="' + c + '" style="animation-delay:' + ((j * 0.37) % 2.6).toFixed(2) + 's"/>' +
+             '<ellipse cx="-2.5" cy="12" rx="2" ry="4" fill="#FFFFFF" opacity=".55"/></g>';
+    }
+    lightsEl.innerHTML = svg + '</svg>';
+  }
+
+  function sizeSnow(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    snowCanvas.width = Math.round(window.innerWidth * dpr);
+    snowCanvas.height = Math.round(window.innerHeight * dpr);
+    snowCanvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    var count = Math.round(Math.min(140, window.innerWidth * window.innerHeight / 14000));
+    flakes = [];
+    for (var i = 0; i < count; i++) flakes.push({
+      x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+      r: 1 + Math.random() * 2.6, s: 0.25 + Math.random() * 0.7, d: Math.random() * Math.PI * 2
+    });
+  }
+  function drawSnow(move){
+    var ctx = snowCanvas.getContext('2d'), w = window.innerWidth, h = window.innerHeight;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      if (move) {
+        f.d += 0.01;
+        f.y += f.s;
+        f.x += Math.sin(f.d) * 0.35;
+        if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
+      }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function snowLoop(){
+    if (!snowOn) return;
+    if (!document.hidden) drawSnow(true);
+    snowRaf = requestAnimationFrame(snowLoop);
+  }
+  function startSnow(){
+    sizeSnow();
+    if (reduceMotion.matches) { drawSnow(false); return; }   // still snowflakes, no falling
+    if (snowOn) return;
+    snowOn = true;
+    snowLoop();
+  }
+  function stopSnow(){
+    snowOn = false;
+    if (snowRaf) cancelAnimationFrame(snowRaf);
+    snowRaf = null;
+  }
+
+  function applyTheme(){
+    var on = isXmas();
+    if (on === document.body.classList.contains('theme-xmas')) return;
+    document.body.classList.toggle('theme-xmas', on);
+    if (on) { buildLights(); startSnow(); } else { stopSnow(); lightsEl.innerHTML = ''; }
+    render();
+  }
+
+  themeSel.addEventListener('change', function(){
+    state.theme = themeSel.value;
+    save();
+    applyTheme();
+  });
+  window.addEventListener('resize', function(){
+    if (!isXmas()) return;
+    buildLights();
+    sizeSnow();
+    if (reduceMotion.matches) drawSnow(false);
+  });
+
   buildZones();
   checkDay();
   render();
+  applyTheme();
 })();
 </script>
 </body>
